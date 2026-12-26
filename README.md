@@ -16,7 +16,7 @@
   <a href="https://github.com/saravanaraj-ssv/What-Am-I-Eating/releases/download/v1.0.0/what-am-i-eating-demo-60s.mp4"><strong>▶️ Watch the full 60-second promo video (with sound)</strong></a>
 </p>
 
-A privacy-first food awareness web app that identifies packaged products, fresh produce, snacks, and meals, checks them against your personal health profile, family history, and recorded health readings, and reads guidance aloud in **English** or **Tamil**.
+A privacy-first food awareness web app that identifies packaged products, fresh produce, snacks, and meals, checks them against your personal health profile, family history, and recorded health readings, and reads guidance aloud in **English, Tamil, Hindi, Telugu, Malayalam, or Kannada**.
 
 ## Why I Built This
 
@@ -29,7 +29,11 @@ I'm not a professional developer—I built **What Am I Eating** because understa
 - **Expanded Health Profile & Vitals** — Optionally record HbA1c, fasting & post-meal blood sugar, blood pressure, total & LDL cholesterol, thyroid TSH, uric acid, weight, and height (auto BMI). Elevated readings automatically tighten sugar, sodium, cholesterol, thyroid, and uric acid alerts.
 - **Hidden Ingredient & Label Claim Alerts** — Flags disguised sugars, sodium additives, trans fats, and misleading front-label claims (such as "zero added sugar" products containing sucrose or glucose syrup).
 - **Rank 8+ Foods** — Compare a basket of groceries, fruits, or snacks sorted from best match to avoid.
-- **Spoken Feedback (English & Tamil)** — Choose between calm **Professional** and playful **Funny** voice styles via Edge TTS.
+- **Family Member Profiles (1-Tap Switcher)** — Store up to **8 local profiles** (you, kids, spouse, parents) on one device and switch in a single tap.
+- **Serving-Size Slider & Daily Meter** — Slide your real portion (`0.25×`–`3×` or `50 g`–`200 g`) to scale all macros, then tap **"I ate this"** to track daily sugar (`25 g` guide) and sodium (`2000 mg` guide) privately on your device.
+- **Safer Swaps** — Automatic allergy-safe, higher-scoring alternatives from the Indian food catalog whenever a food triggers a `caution` or `avoid` alert.
+- **Spoken Feedback (6 Languages)** — Neural voice guidance in **English, Tamil, Hindi, Telugu, Malayalam, and Kannada** with calm **Professional** and playful **Funny** styles via Edge TTS.
+- **Installable PWA** — Add straight to your Android or iPhone home screen from the browser.
 
 ## Tech Stack
 
