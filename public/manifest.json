@@ -1,0 +1,17 @@
+{
+  "name": "What Am I Eating",
+  "short_name": "WhatAmIEating",
+  "description": "Privacy-first food awareness app with hidden ingredient alerts, family history & vitals tuning, and multilingual Indian voice guidance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1211",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/favicon.jpg",
+      "sizes": "180x180",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

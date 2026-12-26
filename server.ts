@@ -5,8 +5,11 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import {
+  getLanguageOption,
+  isSupportedLanguage,
   sanitizeTtsTextForSsml,
   selectEdgeVoiceForLanguage,
+  SupportedTtsLanguage,
   truncateForTts,
 } from './src/lib/ttsSanitizer.ts';
 import {
@@ -626,7 +629,9 @@ app.post('/api/scan/analyze', async (req: Request, res: Response) => {
   const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
   const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
   const fastMode = req.body?.fastMode === true;
-  const language = req.body?.language === 'ta' ? 'ta' : 'en';
+  const language: SupportedTtsLanguage = isSupportedLanguage(req.body?.language)
+    ? req.body.language
+    : 'en';
   const profile = (req.body?.profile ?? null) as Partial<HealthProfile> | null;
 
   if (!ALLOWED_IMAGE_MIMES.has(mimeType)) {
@@ -657,8 +662,8 @@ app.post('/api/scan/analyze', async (req: Request, res: Response) => {
     'Set nutritionLabelVisible to true ONLY if printed nutrition numbers are clearly legible in this photo.',
     'If no label is visible, give a typical per-100g estimate only for recognizable foods, or nulls if unsure.',
     'Keep aiNote to ONE short plain-language sentence (under 18 words) with no medical claims.',
-    language === 'ta'
-      ? 'Keep observedText, brand, and productName in English for database lookup, and write aiNote in natural Tamil script.'
+    language !== 'en'
+      ? `Keep observedText, brand, and productName in English for database lookup, and write aiNote in natural ${getLanguageOption(language).label} script.`
       : '',
   ].filter(Boolean).join(' ');
 
@@ -1215,7 +1220,7 @@ function setTtsCache(key: string, payload: { mimeType: string; audioBase64: stri
 
 async function synthesizeWithEdgeTts(
   rawText: string,
-  language: 'en' | 'ta',
+  language: SupportedTtsLanguage,
 ): Promise<{ mimeType: string; audioBase64: string }> {
   const safeText = sanitizeTtsTextForSsml(rawText);
   if (!safeText) throw new Error('No speakable text provided.');
@@ -1293,7 +1298,9 @@ async function synthesizeWithGroqEnglishTts(
 
 app.post('/api/tts', async (req: Request, res: Response) => {
   const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  const language = req.body?.language === 'ta' ? 'ta' : 'en';
+  const language: SupportedTtsLanguage = isSupportedLanguage(req.body?.language)
+    ? req.body.language
+    : 'en';
   if (!rawText) {
     res.status(400).json({ error: 'Provide text to speak.' });
     return;
@@ -1334,7 +1341,7 @@ app.post('/api/tts', async (req: Request, res: Response) => {
     return;
   }
 
-  const locale = language === 'ta' ? 'ta-IN' : 'en-US';
+  const locale = getLanguageOption(language).bcp47;
   let lastStatus = 502;
   let lastFriendly = 'Could not synthesize spoken audio right now.';
 

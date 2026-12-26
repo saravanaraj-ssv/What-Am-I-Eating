@@ -16,11 +16,16 @@ import {
   evaluateFoodAgainstProfile,
   getConfidenceLabel,
 } from './lib/nutritionEvaluator';
+import { addEntryToTodayLog, clearTodayLog, getTodayTotals } from './lib/dailyLog';
 import {
   clearAllLocalData,
+  deleteProfileById,
+  loadActiveProfileId,
   loadBasket,
   loadHistory,
   loadProfile,
+  loadProfiles,
+  saveActiveProfileId,
   saveBasket,
   saveHistory,
   saveProfile,
@@ -45,7 +50,24 @@ const DEFAULT_DEMO_PROFILE: HealthProfile = {
 };
 
 export default function App() {
-  const [profile, setProfile] = useState<HealthProfile | null>(() => loadProfile());
+  const [profiles, setProfiles] = useState<HealthProfile[]>(() => loadProfiles());
+  const [activeProfileId, setActiveProfileId] = useState<string>(() => {
+    const savedId = loadActiveProfileId();
+    const list = loadProfiles();
+    if (savedId && list.some((p) => (p.id || 'primary') === savedId)) return savedId;
+    return list[0]?.id || 'primary';
+  });
+  const [profile, setProfile] = useState<HealthProfile | null>(() => {
+    const list = loadProfiles();
+    const savedId = loadActiveProfileId();
+    return (
+      list.find((p) => (p.id || 'primary') === savedId) ??
+      list[0] ??
+      loadProfile()
+    );
+  });
+  const [addingFamilyMember, setAddingFamilyMember] = useState(false);
+  const [dailyTotals, setDailyTotals] = useState(() => getTodayTotals());
   const [history, setHistory] = useState<FoodEvaluationRecord[]>(() => loadHistory());
   const [basket, setBasket] = useState<LookupResultItem[]>(() => loadBasket());
   const [editingProfile, setEditingProfile] = useState(false);
@@ -89,14 +111,65 @@ export default function App() {
 
   const handleSaveProfile = useCallback(
     (saved: HealthProfile) => {
-      saveProfile(saved);
-      setProfile(saved);
+      const normalized: HealthProfile = {
+        ...saved,
+        id: addingFamilyMember
+          ? `member-${Date.now()}`
+          : saved.id || profile?.id || 'primary',
+      };
+      saveProfile(normalized);
+      setProfiles(loadProfiles());
+      setActiveProfileId(normalized.id!);
+      setProfile(normalized);
+      setAddingFamilyMember(false);
       setEditingProfile(false);
       setScreen(screen === 'onboarding' ? 'home' : 'profile');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [screen],
+    [addingFamilyMember, profile?.id, screen],
   );
+
+  const handleSwitchProfile = useCallback(
+    (memberId: string) => {
+      const next = profiles.find((p) => (p.id || 'primary') === memberId);
+      if (!next) return;
+      saveActiveProfileId(memberId);
+      setActiveProfileId(memberId);
+      setProfile(next);
+      speech.stop();
+    },
+    [profiles, speech],
+  );
+
+  const handleDeleteFamilyProfile = useCallback(
+    (memberId: string) => {
+      const remaining = deleteProfileById(memberId);
+      setProfiles(remaining);
+      if (remaining.length > 0) {
+        const next = remaining[0];
+        setActiveProfileId(next.id || 'primary');
+        setProfile(next);
+      }
+    },
+    [],
+  );
+
+  const handleLogMeal = useCallback(
+    (entry: {
+      productName: string;
+      servingLabel: string;
+      caloriesKcal: number;
+      sugarsG: number;
+      sodiumMg: number;
+    }) => {
+      setDailyTotals(addEntryToTodayLog(entry));
+    },
+    [],
+  );
+
+  const handleClearTodayLog = useCallback(() => {
+    setDailyTotals(clearTodayLog());
+  }, []);
 
   const handleEvaluationReady = useCallback(
     (record: FoodEvaluationRecord) => {
@@ -274,6 +347,10 @@ export default function App() {
     speech.stop();
     clearAllLocalData();
     setProfile(null);
+    setProfiles([]);
+    setActiveProfileId('primary');
+    setAddingFamilyMember(false);
+    setDailyTotals(getTodayTotals());
     setHistory([]);
     setBasket([]);
     setActiveEvaluation(null);
@@ -385,9 +462,16 @@ export default function App() {
       <div className={showSidebar ? 'lg:pl-[236px]' : undefined}>
       {(!profile || screen === 'onboarding' || editingProfile) && (
         <OnboardingView
-          initialProfile={editingProfile ? profile : null}
+          initialProfile={editingProfile && !addingFamilyMember ? profile : null}
           onSaveProfile={handleSaveProfile}
-          onCancel={editingProfile ? () => setEditingProfile(false) : undefined}
+          onCancel={
+            editingProfile
+              ? () => {
+                  setEditingProfile(false);
+                  setAddingFamilyMember(false);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -395,6 +479,8 @@ export default function App() {
         <HomeView
           profile={effectiveProfile}
           history={history}
+          dailyTotals={dailyTotals}
+          onClearTodayLog={handleClearTodayLog}
           onNavigate={handleNavigate}
           onOpenEvaluation={handleOpenEvaluation}
         />
@@ -492,6 +578,7 @@ export default function App() {
       {profile && !editingProfile && screen === 'evaluation' && activeEvaluation && (
         <EvaluationView
           record={activeEvaluation}
+          profile={effectiveProfile}
           isSpeechSupported={speech.isSupported}
           isSpeaking={speech.isSpeaking}
           audioBlocked={speech.audioBlocked}
@@ -502,6 +589,8 @@ export default function App() {
           onToggleMute={speech.toggleMute}
           onScanAnother={() => handleNavigate('scanner')}
           onBack={() => handleNavigate(previousScreen)}
+          onLogMeal={handleLogMeal}
+          onSelectSwap={handleEvaluateLookupFromBasket}
           onRecheckIngredients={(ingredientsText) => {
             const updated = evaluateFoodAgainstProfile({
               id: activeEvaluation.id,
@@ -544,6 +633,8 @@ export default function App() {
       {profile && !editingProfile && screen === 'profile' && (
         <ProfileView
           profile={effectiveProfile}
+          profiles={profiles}
+          activeProfileId={activeProfileId}
           historyCount={history.length}
           language={speech.language}
           voiceTone={speech.voiceTone}
@@ -551,18 +642,33 @@ export default function App() {
           audioError={speech.audioError}
           onChangeLanguage={speech.setLanguage}
           onChangeVoiceTone={speech.setVoiceTone}
-          onTestVoice={() =>
-            speech.replay(
-              speech.language === 'ta'
-                ? speech.voiceTone === 'funny'
-                  ? `${effectiveProfile.name}, உங்களுக்கு சுகர் ஆல்ரெடி அதிகமா இருக்கு. ஆனா கவலைப்படாதீங்க, நான் பார்த்துக்கிறேன்!`
-                  : 'வணக்கம். தமிழ் குரல் உதவி தயாராக உள்ளது.'
-                : speech.voiceTone === 'funny'
+          onTestVoice={() => {
+            const greetings: Record<AppLanguage, string> = {
+              en:
+                speech.voiceTone === 'funny'
                   ? `Hey ${effectiveProfile.name}! Funny voice mode is live. Pick a cupcake and watch me roast it gently!`
                   : 'Hello. English neural voice guidance is ready.',
-            )
-          }
-          onEditProfile={() => setEditingProfile(true)}
+              ta:
+                speech.voiceTone === 'funny'
+                  ? `${effectiveProfile.name}, உங்களுக்கு சுகர் ஆல்ரெடி அதிகமா இருக்கு. ஆனா கவலைப்படாதீங்க, நான் பார்த்துக்கிறேன்!`
+                  : 'வணக்கம். தமிழ் குரல் உதவி தயாராக உள்ளது.',
+              hi: 'नमस्ते। हिन्दी आवाज़ सहायता तैयार है। किसी भी खाने को स्कैन करें।',
+              te: 'నమస్కారం. తెలుగు వాయిస్ సహాయం సిద్ధంగా ఉంది. ఏ ఆహారాన్నైనా స్కాన్ చేయండి.',
+              ml: 'നമസ്കാരം. മലയാളം ശബ്ദ സഹായി തയ്യാറാണ്. ഏത് ഭക്ഷണവും സ്കാൻ ചെയ്യൂ.',
+              kn: 'ನಮಸ್ಕಾರ. ಕನ್ನಡ ಧ್ವನಿ ಸಹಾಯ ಸಿದ್ಧವಾಗಿದೆ. ಯಾವುದೇ ಆಹಾರವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.',
+            };
+            speech.replay(greetings[speech.language]);
+          }}
+          onEditProfile={() => {
+            setAddingFamilyMember(false);
+            setEditingProfile(true);
+          }}
+          onSwitchProfile={handleSwitchProfile}
+          onAddFamilyMember={() => {
+            setAddingFamilyMember(true);
+            setEditingProfile(true);
+          }}
+          onDeleteProfile={handleDeleteFamilyProfile}
           onOpenGenetic={() => handleNavigate('genetic')}
           onClearHistory={handleClearHistory}
           onClearAllData={handleClearAllData}

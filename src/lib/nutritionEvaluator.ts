@@ -447,9 +447,16 @@ export function evaluateFoodAgainstProfile(params: {
     caresAboutSatFat,
   });
 
-  const triggerSpoken = buildHiddenTriggerSpokenNote(hiddenTriggers, language);
+  const triggerSpoken =
+    language === 'en' || language === 'ta'
+      ? buildHiddenTriggerSpokenNote(hiddenTriggers, language)
+      : '';
   const geneticSpoken =
-    language === 'ta' ? geneticEval.spokenNotesTa[0] ?? '' : geneticEval.spokenNotesEn[0] ?? '';
+    language === 'ta'
+      ? geneticEval.spokenNotesTa[0] ?? ''
+      : language === 'en'
+        ? geneticEval.spokenNotesEn[0] ?? ''
+        : '';
   const needsDoubleCheck =
     typeof needsIngredientsPhoto === 'boolean'
       ? needsIngredientsPhoto
@@ -771,6 +778,36 @@ export function buildSpokenSummary(params: {
     }
 
     return `${dataQualifierTa}${foodTa} உங்கள் உடல்நல விருப்பங்களுக்குப் பொதுவாகப் பொருந்துகிறது.`;
+  }
+
+  if (language === 'hi' || language === 'te' || language === 'ml' || language === 'kn') {
+    const templates: Record<'hi' | 'te' | 'ml' | 'kn', Record<GuidanceLevel, string>> = {
+      hi: {
+        avoid: `सावधान। ${productName} में एलर्जी या आहार से जुड़ी चेतावनी है। खाने से पहले पैकेट का लेबल जांचें।`,
+        caution: `${productName} को ध्यान से लें। यह आपकी सेहत या शुगर/नमक के लक्ष्य के लिए थोड़ा अधिक हो सकता है।`,
+        limited_data: `${productName} की पहचान हुई, लेकिन पूरी पोषण जानकारी उपलब्ध नहीं है। लेबल स्कैन करें।`,
+        suitable: `${productName} आपकी सेहत की प्राथमिकताओं के अनुसार सामान्य रूप से उपयुक्त है।`,
+      },
+      te: {
+        avoid: `జాగ్రత్త. ${productName} లో అలర్జీ లేదా ఆహార హెచ్చరిక ఉంది. తినే ముందు ప్యాకెట్ లేబుల్ తనిఖీ చేయండి.`,
+        caution: `${productName} ను జాగ్రత్తగా తీసుకోండి. మీ ఆరోగ్య లక్ష్యాలకు తగిన పరిమాణంలోనే తినండి.`,
+        limited_data: `${productName} గుర్తించబడింది, కానీ పూర్తి పోషకాహార వివరాలు లేవు. లేబుల్ స్కాన్ చేయండి.`,
+        suitable: `${productName} మీ ఆరోగ్య ప్రాధాన్యతలకు సాధారణంగా సరిపోతుంది.`,
+      },
+      ml: {
+        avoid: `ശ്രദ്ധിക്കുക. ${productName} എന്നതിൽ അലർജി അല്ലെങ്കിൽ ഭക്ഷണ മുന്നറിയിപ്പുണ്ട്. കഴിക്കുന്നതിനു മുൻപ് ലേബൽ പരിശോധിക്കുക.`,
+        caution: `${productName} ശ്രദ്ധയോടെ കഴിക്കുക. നിങ്ങളുടെ ആരോഗ്യ ലക്ഷ്യങ്ങൾക്ക് അനുയോജ്യമായ അളവിൽ മാത്രം ഉപയോഗിക്കുക.`,
+        limited_data: `${productName} തിരിച്ചറിഞ്ഞു, എന്നാൽ പൂർണ്ണ പോഷകാഹാര വിവരങ്ങൾ ലഭ്യമല്ല. ലേബൽ സ്കാൻ ചെയ്യുക.`,
+        suitable: `${productName} നിങ്ങളുടെ ആരോഗ്യ താൽപര്യങ്ങൾക്ക് പൊതുവെ അനുയോജ്യമാണ്.`,
+      },
+      kn: {
+        avoid: `ಎಚ್ಚರಿಕೆ. ${productName} ನಲ್ಲಿ ಅಲರ್ಜಿ ಅಥವಾ ಆಹಾರದ ಎಚ್ಚರಿಕೆ ಇದೆ. ತಿನ್ನುವ ಮೊದಲು ಲೇಬಲ್ ಪರಿಶೀಲಿಸಿ.`,
+        caution: `${productName} ಅನ್ನು ಎಚ್ಚರಿಕೆಯಿಂದ ಸೇವಿಸಿ. ನಿಮ್ಮ ಆರೋಗ್ಯ ಗುರಿಗೆ ತಕ್ಕ ಪ್ರಮಾಣದಲ್ಲೇ ಬಳಸಿ.`,
+        limited_data: `${productName} ಗುರುತಿಸಲಾಗಿದೆ, ಆದರೆ ಸಂಪೂರ್ಣ ಪೌಷ್ಟಿಕಾಂಶ ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ. ಲೇಬಲ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.`,
+        suitable: `${productName} ನಿಮ್ಮ ಆರೋಗ್ಯ ಆದ್ಯತೆಗಳಿಗೆ ಸಾಮಾನ್ಯವಾಗಿ ಹೊಂದಿಕೆಯಾಗುತ್ತದೆ.`,
+      },
+    };
+    return templates[language][verdict];
   }
 
   const dataQualifier =

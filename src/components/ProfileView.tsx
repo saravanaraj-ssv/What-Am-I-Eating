@@ -17,12 +17,15 @@ import {
   Volume2,
 } from 'lucide-react';
 import { GUIDANCE_DISCLAIMER } from '../lib/constants';
+import { getLanguageOption, LANGUAGE_OPTIONS } from '../lib/ttsSanitizer';
 import { classifyVitals, getVitalGuidanceNote } from '../lib/vitalsGuidance';
 import { AppLanguage, HealthProfile, VoiceTone } from '../types/health';
 import { VitalsEmptyConstellation } from './VitalsEmptyConstellation';
 
 interface ProfileViewProps {
   profile: HealthProfile;
+  profiles?: HealthProfile[];
+  activeProfileId?: string;
   historyCount: number;
   language: AppLanguage;
   voiceTone: VoiceTone;
@@ -32,6 +35,9 @@ interface ProfileViewProps {
   onChangeVoiceTone: (tone: VoiceTone) => void;
   onTestVoice: () => void;
   onEditProfile: () => void;
+  onSwitchProfile?: (profileId: string) => void;
+  onAddFamilyMember?: () => void;
+  onDeleteProfile?: (profileId: string) => void;
   onOpenGenetic: () => void;
   onClearHistory: () => void;
   onClearAllData: () => void;
@@ -39,6 +45,8 @@ interface ProfileViewProps {
 
 export function ProfileView({
   profile,
+  profiles = [],
+  activeProfileId,
   historyCount,
   language,
   voiceTone,
@@ -48,6 +56,9 @@ export function ProfileView({
   onChangeVoiceTone,
   onTestVoice,
   onEditProfile,
+  onSwitchProfile,
+  onAddFamilyMember,
+  onDeleteProfile,
   onOpenGenetic,
   onClearHistory,
   onClearAllData,
@@ -111,6 +122,63 @@ export function ProfileView({
           <span>Edit profile</span>
         </button>
       </section>
+
+      {/* 1-Tap Family Member Profiles Switcher */}
+      {onSwitchProfile && onAddFamilyMember && (
+        <section className="ui-card mt-5 rounded-2xl p-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-ink">Family member profiles</h2>
+              <p className="text-xs text-ink-muted">
+                Switch in one tap to scan foods for kids, spouse, or parents — all stored locally.
+              </p>
+            </div>
+            {profiles.length < 8 && (
+              <button
+                type="button"
+                onClick={onAddFamilyMember}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-sidebar"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+                <span>Add family member</span>
+              </button>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {profiles.map((member) => {
+              const memberId = member.id || 'primary';
+              const isActive = memberId === (activeProfileId || profile.id || 'primary');
+              return (
+                <div key={memberId} className="inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => onSwitchProfile(memberId)}
+                    aria-pressed={isActive}
+                    className={`inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]'
+                        : 'border-line bg-white text-ink-secondary hover:text-ink'
+                    }`}
+                  >
+                    <span>{member.name}</span>
+                    <span className="font-mono text-[11px] opacity-75">{member.age}y</span>
+                  </button>
+                  {profiles.length > 1 && onDeleteProfile && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteProfile(memberId)}
+                      aria-label={`Remove ${member.name}`}
+                      className="ml-1 rounded-full p-1 text-ink-muted hover:text-[#DC2626]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="mt-6 grid gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
@@ -319,30 +387,21 @@ export function ProfileView({
               aria-label="Spoken feedback language"
               className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border border-line bg-[#F3F4F6] p-1"
             >
-              <button
-                type="button"
-                aria-pressed={language === 'en'}
-                onClick={() => onChangeLanguage('en')}
-                className={`min-h-[36px] rounded-lg px-2 text-xs font-semibold transition-all ${
-                  language === 'en'
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                aria-pressed={language === 'ta'}
-                onClick={() => onChangeLanguage('ta')}
-                className={`min-h-[36px] rounded-lg px-2 text-xs font-semibold transition-all ${
-                  language === 'ta'
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-xs'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                தமிழ் (Tamil)
-              </button>
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  aria-pressed={language === opt.code}
+                  onClick={() => onChangeLanguage(opt.code)}
+                  className={`min-h-[36px] rounded-lg px-2 text-xs font-semibold transition-all ${
+                    language === opt.code
+                      ? 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-xs'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  {opt.nativeLabel}
+                </button>
+              ))}
             </div>
 
             <p className="mt-4 text-xs font-semibold text-ink-secondary">Voice style</p>
@@ -385,10 +444,7 @@ export function ProfileView({
             <div className="mt-3 rounded-xl border border-line bg-[#F8FAFC] px-3 py-2 text-xs text-ink-secondary">
               Neural voice:{' '}
               <span className="font-semibold text-ink">
-                {activeVoiceName ??
-                  (language === 'ta'
-                    ? 'ta-IN-PallaviNeural (Neural)'
-                    : 'en-US-AriaNeural (Neural)')}
+                {activeVoiceName ?? `${getLanguageOption(language).edgeVoice} (Neural)`}
               </span>
             </div>
             <button

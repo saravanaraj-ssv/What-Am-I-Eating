@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { synthesizeSpeech } from '../lib/api';
+import { getLanguageOption } from '../lib/ttsSanitizer';
 import {
   loadAudioMuted,
   loadLanguage,
@@ -43,14 +44,16 @@ function pickPreferredVoice(
   language: AppLanguage,
 ): SpeechSynthesisVoice | null {
   if (voices.length === 0) return null;
-  if (language === 'ta') {
-    const tamil = voices.filter((v) => /^ta(-|_|$)/i.test(v.lang));
-    if (tamil.length === 0) return null;
+  if (language !== 'en') {
+    const langRe = new RegExp(`^${language}(-|_|$)`, 'i');
+    const bcpRe = new RegExp(`^${language}[-_]in$`, 'i');
+    const matched = voices.filter((v) => langRe.test(v.lang));
+    if (matched.length === 0) return null;
     return (
-      tamil.find((v) => v.default) ??
-      tamil.find((v) => /^ta[-_]in$/i.test(v.lang)) ??
-      tamil.find((v) => v.localService) ??
-      tamil[0]
+      matched.find((v) => v.default) ??
+      matched.find((v) => bcpRe.test(v.lang)) ??
+      matched.find((v) => v.localService) ??
+      matched[0]
     );
   }
   const english = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
@@ -173,18 +176,10 @@ export function useSpeechFeedback() {
       try {
         const picked = pickPreferredVoice(window.speechSynthesis.getVoices(), language);
         preferredVoiceRef.current = picked;
-        setActiveVoiceName(
-          language === 'ta'
-            ? 'ta-IN-PallaviNeural (Neural)'
-            : 'en-US-AriaNeural (Neural)',
-        );
+        setActiveVoiceName(`${getLanguageOption(language).edgeVoice} (Neural)`);
       } catch {
         preferredVoiceRef.current = null;
-        setActiveVoiceName(
-          language === 'ta'
-            ? 'ta-IN-PallaviNeural (Neural)'
-            : 'en-US-AriaNeural (Neural)',
-        );
+        setActiveVoiceName(`${getLanguageOption(language).edgeVoice} (Neural)`);
       }
     };
     loadVoices();
@@ -407,7 +402,7 @@ export function useSpeechFeedback() {
           utterance.voice = voice;
           utterance.lang = voice.lang;
         } else {
-          utterance.lang = language === 'ta' ? 'ta-IN' : 'en-US';
+          utterance.lang = getLanguageOption(language).bcp47;
         }
         utterance.volume = 1;
         utterance.rate = 0.98;

@@ -1,22 +1,27 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Dna,
   ExternalLink,
   Info,
   Play,
+  Plus,
   RotateCcw,
+  Sparkles,
   Square,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { FoodEvaluationRecord } from '../types/health';
+import { findSaferSwaps } from '../lib/saferSwaps';
+import { FoodEvaluationRecord, HealthProfile, LookupResultItem } from '../types/health';
 
 interface EvaluationViewProps {
   record: FoodEvaluationRecord;
+  profile: HealthProfile;
   isSpeechSupported: boolean;
   isSpeaking: boolean;
   audioBlocked: boolean;
@@ -28,16 +33,31 @@ interface EvaluationViewProps {
   onScanAnother: () => void;
   onBack: () => void;
   onRecheckIngredients?: (ingredientsText: string) => void;
+  onLogMeal?: (entry: {
+    productName: string;
+    servingLabel: string;
+    caloriesKcal: number;
+    sugarsG: number;
+    sodiumMg: number;
+  }) => void;
+  onSelectSwap?: (item: LookupResultItem) => void;
 }
 
-function formatMetric(value: number | null, unit: string, decimals = 1): string {
+function formatMetric(
+  value: number | null,
+  unit: string,
+  decimals = 1,
+  multiplier = 1,
+): string {
   if (value === null) return 'Not listed';
-  const rounded = decimals === 0 ? Math.round(value) : Number(value.toFixed(decimals));
+  const scaled = value * multiplier;
+  const rounded = decimals === 0 ? Math.round(scaled) : Number(scaled.toFixed(decimals));
   return `${rounded} ${unit}`;
 }
 
 export function EvaluationView({
   record,
+  profile,
   isSpeechSupported,
   isSpeaking,
   audioBlocked,
@@ -49,10 +69,41 @@ export function EvaluationView({
   onScanAnother,
   onBack,
   onRecheckIngredients,
+  onLogMeal,
+  onSelectSwap,
 }: EvaluationViewProps) {
   const [manualIngredients, setManualIngredients] = useState('');
+  const [multiplier, setMultiplier] = useState(1);
+  const [loggedToday, setLoggedToday] = useState(false);
   const { product, nutrition, provenance, verdict, verdictLabel, findings, summary, spokenMessage } =
     record;
+
+  const saferSwaps = useMemo(() => {
+    if (verdict !== 'caution' && verdict !== 'avoid') return [];
+    return findSaferSwaps(record, profile, 3);
+  }, [profile, record, verdict]);
+
+  const servingLabel =
+    nutrition.basis === 'per_100g'
+      ? `${Math.round(multiplier * 100)} g`
+      : `${multiplier}× serving`;
+
+  const hasAnyLoggableMetric =
+    nutrition.caloriesKcal !== null ||
+    nutrition.sugarsG !== null ||
+    nutrition.sodiumMg !== null;
+
+  const handleLogAte = () => {
+    if (!onLogMeal || loggedToday) return;
+    onLogMeal({
+      productName: product.productName,
+      servingLabel,
+      caloriesKcal: (nutrition.caloriesKcal ?? 0) * multiplier,
+      sugarsG: (nutrition.sugarsG ?? 0) * multiplier,
+      sodiumMg: (nutrition.sodiumMg ?? 0) * multiplier,
+    });
+    setLoggedToday(true);
+  };
 
   const handleIngredientsSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -83,14 +134,14 @@ export function EvaluationView({
   const VerdictIcon = verdictStyle.Icon;
 
   const nutrientRows = [
-    { label: 'Calories', value: formatMetric(nutrition.caloriesKcal, 'kcal', 0) },
-    { label: 'Protein', value: formatMetric(nutrition.proteinG, 'g') },
-    { label: 'Carbohydrates', value: formatMetric(nutrition.carbsG, 'g') },
-    { label: 'Total sugars', value: formatMetric(nutrition.sugarsG, 'g') },
-    { label: 'Dietary fiber', value: formatMetric(nutrition.fiberG, 'g') },
-    { label: 'Total fat', value: formatMetric(nutrition.fatG, 'g') },
-    { label: 'Saturated fat', value: formatMetric(nutrition.saturatedFatG, 'g') },
-    { label: 'Sodium', value: formatMetric(nutrition.sodiumMg, 'mg', 0) },
+    { label: 'Calories', value: formatMetric(nutrition.caloriesKcal, 'kcal', 0, multiplier) },
+    { label: 'Protein', value: formatMetric(nutrition.proteinG, 'g', 1, multiplier) },
+    { label: 'Carbohydrates', value: formatMetric(nutrition.carbsG, 'g', 1, multiplier) },
+    { label: 'Total sugars', value: formatMetric(nutrition.sugarsG, 'g', 1, multiplier) },
+    { label: 'Dietary fiber', value: formatMetric(nutrition.fiberG, 'g', 1, multiplier) },
+    { label: 'Total fat', value: formatMetric(nutrition.fatG, 'g', 1, multiplier) },
+    { label: 'Saturated fat', value: formatMetric(nutrition.saturatedFatG, 'g', 1, multiplier) },
+    { label: 'Sodium', value: formatMetric(nutrition.sodiumMg, 'mg', 0, multiplier) },
   ];
 
   const confidencePct = Math.round(product.confidence * 100);
@@ -271,6 +322,87 @@ export function EvaluationView({
             )}
           </div>
 
+          {/* Interactive serving-size / quantity slider + daily intake log */}
+          <div className="mt-4 rounded-xl border border-line bg-surface-subtle p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <label htmlFor="serving-slider" className="font-semibold text-ink">
+                Real portion you eat
+              </label>
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-mono font-semibold text-accent shadow-xs">
+                {servingLabel}
+              </span>
+            </div>
+            <input
+              id="serving-slider"
+              type="range"
+              min="0.25"
+              max="3"
+              step="0.25"
+              value={multiplier}
+              onChange={(e) => {
+                setMultiplier(Number(e.target.value));
+                setLoggedToday(false);
+              }}
+              className="mt-2.5 w-full accent-[#10B981]"
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {(nutrition.basis === 'per_100g'
+                ? [
+                    { label: '50 g', value: 0.5 },
+                    { label: '100 g', value: 1 },
+                    { label: '150 g', value: 1.5 },
+                    { label: '200 g', value: 2 },
+                  ]
+                : [
+                    { label: '0.5×', value: 0.5 },
+                    { label: '1×', value: 1 },
+                    { label: '1.5×', value: 1.5 },
+                    { label: '2×', value: 2 },
+                  ]
+              ).map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setMultiplier(preset.value);
+                    setLoggedToday(false);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    multiplier === preset.value
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-line bg-white text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            {onLogMeal && hasAnyLoggableMetric && (
+              <button
+                type="button"
+                onClick={handleLogAte}
+                disabled={loggedToday}
+                className={`mt-3 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                  loggedToday
+                    ? 'border border-ok/30 bg-ok-soft text-ok'
+                    : 'bg-ink text-white hover:opacity-90'
+                }`}
+              >
+                {loggedToday ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Added {servingLabel} to today&apos;s meter</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>I ate this ({servingLabel}) — add to today&apos;s sugar &amp; sodium</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -377,6 +509,43 @@ export function EvaluationView({
                       {trigger.title}
                     </p>
                     <p className="mt-0.5 text-ink-muted">{trigger.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {saferSwaps.length > 0 && (
+            <div className="rounded-xl border border-ok/30 bg-ok-soft/50 p-6">
+              <div className="flex items-center gap-2 border-b border-ok/20 pb-2.5">
+                <Sparkles className="h-4 w-4 text-ok" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-ink">Safer swaps for your profile</h2>
+              </div>
+              <ul className="mt-3 space-y-2.5">
+                {saferSwaps.map((swap) => (
+                  <li
+                    key={`${swap.item.barcode}-${swap.item.productName}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-ok/20 bg-white px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {swap.item.productName}
+                      </p>
+                      <p className="truncate text-xs text-ink-muted">
+                        Score {swap.score}/100
+                        {swap.reasons.length > 0 ? ` · ${swap.reasons.slice(0, 2).join(', ')}` : ''}
+                      </p>
+                    </div>
+                    {onSelectSwap && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectSwap(swap.item)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-ok px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                      >
+                        <span>Check</span>
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

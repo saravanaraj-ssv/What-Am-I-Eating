@@ -16,8 +16,35 @@ export function sanitizeTtsTextForSsml(input: string): string {
     .trim();
 }
 
-export function selectEdgeVoiceForLanguage(language: 'en' | 'ta'): string {
-  return language === 'ta' ? 'ta-IN-PallaviNeural' : 'en-US-AriaNeural';
+export type SupportedTtsLanguage = 'en' | 'ta' | 'hi' | 'te' | 'ml' | 'kn';
+
+export interface LanguageOption {
+  code: SupportedTtsLanguage;
+  label: string;
+  nativeLabel: string;
+  edgeVoice: string;
+  bcp47: string;
+}
+
+export const LANGUAGE_OPTIONS: ReadonlyArray<LanguageOption> = [
+  { code: 'en', label: 'English', nativeLabel: 'English', edgeVoice: 'en-US-AriaNeural', bcp47: 'en-US' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ் (Tamil)', edgeVoice: 'ta-IN-PallaviNeural', bcp47: 'ta-IN' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी (Hindi)', edgeVoice: 'hi-IN-SwaraNeural', bcp47: 'hi-IN' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు (Telugu)', edgeVoice: 'te-IN-ShrutiNeural', bcp47: 'te-IN' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം (Malayalam)', edgeVoice: 'ml-IN-SobhanaNeural', bcp47: 'ml-IN' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ (Kannada)', edgeVoice: 'kn-IN-SapnaNeural', bcp47: 'kn-IN' },
+];
+
+export function isSupportedLanguage(val: unknown): val is SupportedTtsLanguage {
+  return LANGUAGE_OPTIONS.some((o) => o.code === val);
+}
+
+export function getLanguageOption(language: string): LanguageOption {
+  return LANGUAGE_OPTIONS.find((o) => o.code === language) ?? LANGUAGE_OPTIONS[0];
+}
+
+export function selectEdgeVoiceForLanguage(language: string): string {
+  return getLanguageOption(language).edgeVoice;
 }
 
 /**

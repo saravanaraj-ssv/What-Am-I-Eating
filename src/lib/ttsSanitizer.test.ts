@@ -15,9 +15,13 @@ test('sanitizes ampersands, angle brackets, quotes, and control chars safely for
   assert.equal(sanitizeTtsTextForSsml(''), '');
 });
 
-test('selects crisp neural voices for English and Tamil', () => {
+test('selects crisp neural voices for English, Tamil, Hindi, Telugu, Malayalam, and Kannada', () => {
   assert.equal(selectEdgeVoiceForLanguage('ta'), 'ta-IN-PallaviNeural');
   assert.equal(selectEdgeVoiceForLanguage('en'), 'en-US-AriaNeural');
+  assert.equal(selectEdgeVoiceForLanguage('hi'), 'hi-IN-SwaraNeural');
+  assert.equal(selectEdgeVoiceForLanguage('te'), 'te-IN-ShrutiNeural');
+  assert.equal(selectEdgeVoiceForLanguage('ml'), 'ml-IN-SobhanaNeural');
+  assert.equal(selectEdgeVoiceForLanguage('kn'), 'kn-IN-SapnaNeural');
 });
 
 test('truncates long TTS messages cleanly at sentence or word boundary', () => {

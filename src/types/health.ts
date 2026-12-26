@@ -9,7 +9,7 @@ export type AppScreen =
   | 'history'
   | 'profile';
 
-export type AppLanguage = 'en' | 'ta';
+export type AppLanguage = 'en' | 'ta' | 'hi' | 'te' | 'ml' | 'kn';
 
 export type VoiceTone = 'professional' | 'funny';
 
@@ -37,6 +37,7 @@ export interface HealthVitals {
 }
 
 export interface HealthProfile {
+  id?: string;
   name: string;
   age: number;
   conditions: string[];

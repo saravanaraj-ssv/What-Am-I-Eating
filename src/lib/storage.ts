@@ -7,7 +7,12 @@ import {
   VoiceTone,
 } from '../types/health';
 
+import { clearAllDailyLogs } from './dailyLog';
+import { isSupportedLanguage } from './ttsSanitizer';
+
 const PROFILE_KEY = 'hg_health_profile_v1';
+const PROFILES_LIST_KEY = 'hg_profiles_list_v1';
+const ACTIVE_PROFILE_ID_KEY = 'hg_active_profile_id_v1';
 const HISTORY_KEY = 'hg_scan_history_v1';
 const MUTE_KEY = 'hg_audio_muted_v1';
 const LANGUAGE_KEY = 'hg_language_v1';
@@ -66,6 +71,7 @@ export function loadProfile(): HealthProfile | null {
       return null;
     }
     return {
+      id: typeof parsed.id === 'string' && parsed.id.trim() ? parsed.id.trim().slice(0, 60) : 'primary',
       name: parsed.name.trim().slice(0, 60) || 'Guest',
       age: Math.round(parsed.age),
       conditions: sanitizeStringArray(parsed.conditions),
@@ -81,19 +87,118 @@ export function loadProfile(): HealthProfile | null {
   }
 }
 
-export function saveProfile(profile: HealthProfile): void {
+function sanitizeProfileObj(raw: unknown): HealthProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = raw as Partial<HealthProfile>;
+  if (typeof parsed.name !== 'string' || typeof parsed.age !== 'number') return null;
+  if (!Number.isFinite(parsed.age) || parsed.age < 1 || parsed.age > 120) return null;
+  return {
+    id: typeof parsed.id === 'string' && parsed.id.trim() ? parsed.id.trim().slice(0, 60) : 'primary',
+    name: parsed.name.trim().slice(0, 60) || 'Guest',
+    age: Math.round(parsed.age),
+    conditions: sanitizeStringArray(parsed.conditions),
+    goals: sanitizeStringArray(parsed.goals),
+    allergies: sanitizeStringArray(parsed.allergies),
+    dietaryPreferences: sanitizeStringArray(parsed.dietaryPreferences),
+    familyHistory: sanitizeStringArray(parsed.familyHistory),
+    vitals: sanitizeVitals(parsed.vitals),
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+  };
+}
+
+export function loadProfiles(): HealthProfile[] {
   try {
-    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    const raw = window.localStorage.getItem(PROFILES_LIST_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const list = parsed
+          .map(sanitizeProfileObj)
+          .filter((p): p is HealthProfile => p !== null)
+          .slice(0, 8);
+        if (list.length > 0) return list;
+      }
+    }
+  } catch {
+    // Fall back to legacy single profile key.
+  }
+  const single = loadProfile();
+  return single ? [{ ...single, id: single.id || 'primary' }] : [];
+}
+
+export function saveProfiles(profiles: HealthProfile[]): void {
+  try {
+    window.localStorage.setItem(PROFILES_LIST_KEY, JSON.stringify(profiles.slice(0, 8)));
+  } catch {
+    // Ignore storage errors gracefully.
+  }
+}
+
+export function loadActiveProfileId(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_PROFILE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveProfileId(id: string): void {
+  try {
+    window.localStorage.setItem(ACTIVE_PROFILE_ID_KEY, id);
+  } catch {
+    // Ignore storage errors gracefully.
+  }
+}
+
+export function saveProfile(profile: HealthProfile): void {
+  const normalized: HealthProfile = {
+    ...profile,
+    id: profile.id?.trim() || 'primary',
+  };
+  try {
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(normalized));
+    const existing = loadProfiles();
+    const idx = existing.findIndex((p) => (p.id || 'primary') === normalized.id);
+    const updated =
+      idx >= 0
+        ? existing.map((p, i) => (i === idx ? normalized : p))
+        : [...existing, normalized].slice(0, 8);
+    saveProfiles(updated);
+    saveActiveProfileId(normalized.id!);
   } catch {
     // Storage quota or privacy mode fallback: keep app state active in memory.
   }
 }
 
+export function deleteProfileById(id: string): HealthProfile[] {
+  const next = loadProfiles().filter((p) => (p.id || 'primary') !== id);
+  saveProfiles(next);
+  if (next.length > 0) {
+    try {
+      window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next[0]));
+      saveActiveProfileId(next[0].id || 'primary');
+    } catch {
+      // Ignore.
+    }
+  } else {
+    try {
+      window.localStorage.removeItem(PROFILE_KEY);
+      window.localStorage.removeItem(ACTIVE_PROFILE_ID_KEY);
+    } catch {
+      // Ignore.
+    }
+  }
+  return next;
+}
+
 export function clearAllLocalData(): void {
   try {
     window.localStorage.removeItem(PROFILE_KEY);
+    window.localStorage.removeItem(PROFILES_LIST_KEY);
+    window.localStorage.removeItem(ACTIVE_PROFILE_ID_KEY);
     window.localStorage.removeItem(HISTORY_KEY);
     window.localStorage.removeItem(BASKET_KEY);
+    clearAllDailyLogs();
   } catch {
     // Ignore storage errors gracefully.
   }
@@ -163,7 +268,8 @@ export function saveAudioMuted(muted: boolean): void {
 
 export function loadLanguage(): AppLanguage {
   try {
-    return window.localStorage.getItem(LANGUAGE_KEY) === 'ta' ? 'ta' : 'en';
+    const val = window.localStorage.getItem(LANGUAGE_KEY);
+    return isSupportedLanguage(val) ? val : 'en';
   } catch {
     return 'en';
   }

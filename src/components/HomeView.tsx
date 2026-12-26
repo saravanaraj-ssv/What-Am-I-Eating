@@ -18,6 +18,11 @@ import basketSouthIndian from '../assets/images/basket_south_indian_179830669033
 import basketFruitsSnacks from '../assets/images/basket_fruits_snacks_1798306691205.jpg';
 import basketGroceriesPantry from '../assets/images/basket_groceries_pantry_1798306689990.jpg';
 import { resolveFamilyConditionGuides } from '../data/geneticGuidance';
+import {
+  DAILY_SODIUM_GUIDELINE_MG,
+  DAILY_SUGAR_GUIDELINE_G,
+  DailyTotals,
+} from '../lib/dailyLog';
 import { classifyVitals, getVitalGuidanceNote } from '../lib/vitalsGuidance';
 import { AppScreen, FoodEvaluationRecord, GuidanceLevel, HealthProfile } from '../types/health';
 import { FoodCategoryIcon } from './FoodCategoryIcon';
@@ -26,6 +31,8 @@ import { VitalsEmptyConstellation } from './VitalsEmptyConstellation';
 interface HomeViewProps {
   profile: HealthProfile;
   history: FoodEvaluationRecord[];
+  dailyTotals?: DailyTotals;
+  onClearTodayLog?: () => void;
   onNavigate: (screen: AppScreen) => void;
   onOpenEvaluation: (record: FoodEvaluationRecord) => void;
 }
@@ -123,7 +130,14 @@ function SourcePill({ source, label }: { source: FoodEvaluationRecord['provenanc
   );
 }
 
-export function HomeView({ profile, history, onNavigate, onOpenEvaluation }: HomeViewProps) {
+export function HomeView({
+  profile,
+  history,
+  dailyTotals,
+  onClearTodayLog,
+  onNavigate,
+  onOpenEvaluation,
+}: HomeViewProps) {
   const [activeTab, setActiveTab] = useState<SnapshotTab>('vitals');
   const [expandedVitalId, setExpandedVitalId] = useState<string | null>(null);
   const [recentFilter, setRecentFilter] = useState<'all' | GuidanceLevel>('all');
@@ -321,6 +335,75 @@ export function HomeView({ profile, history, onNavigate, onOpenEvaluation }: Hom
           </div>
         </button>
       </section>
+
+      {/* Local-Only Daily Sugar & Sodium Running Meter */}
+      {dailyTotals && (
+        <section className="ui-card mt-5 rounded-2xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-ink">
+                Today&apos;s sugar &amp; sodium meter
+              </h2>
+              <p className="text-xs text-ink-muted">
+                {dailyTotals.count === 0
+                  ? 'Tap "I ate this" on any food result to track today privately on this device.'
+                  : `${dailyTotals.count} logged today · ~${dailyTotals.caloriesKcal} kcal`}
+              </p>
+            </div>
+            {dailyTotals.count > 0 && onClearTodayLog && (
+              <button
+                type="button"
+                onClick={onClearTodayLog}
+                className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink-secondary hover:text-ink"
+              >
+                Reset today
+              </button>
+            )}
+          </div>
+          <div className="mt-3.5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-ink-secondary">Sugar</span>
+                <span className={dailyTotals.sugarsG > DAILY_SUGAR_GUIDELINE_G ? 'text-danger' : 'text-ink'}>
+                  {dailyTotals.sugarsG} g / {DAILY_SUGAR_GUIDELINE_G} g guide
+                </span>
+              </div>
+              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-subtle">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    dailyTotals.sugarPct >= 100
+                      ? 'bg-danger'
+                      : dailyTotals.sugarPct >= 75
+                        ? 'bg-caution'
+                        : 'bg-[#10B981]'
+                  }`}
+                  style={{ width: `${Math.min(100, dailyTotals.sugarPct)}%` }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-ink-secondary">Sodium</span>
+                <span className={dailyTotals.sodiumMg > DAILY_SODIUM_GUIDELINE_MG ? 'text-danger' : 'text-ink'}>
+                  {dailyTotals.sodiumMg} mg / {DAILY_SODIUM_GUIDELINE_MG} mg guide
+                </span>
+              </div>
+              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-subtle">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    dailyTotals.sodiumPct >= 100
+                      ? 'bg-danger'
+                      : dailyTotals.sodiumPct >= 75
+                        ? 'bg-caution'
+                        : 'bg-[#2563EB]'
+                  }`}
+                  style={{ width: `${Math.min(100, dailyTotals.sodiumPct)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Main 2-Column Grid */}
       <section className="mt-6 grid items-stretch gap-5 lg:grid-cols-12">
