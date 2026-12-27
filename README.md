@@ -76,6 +76,30 @@ I'm not a professional developer—I built **What Am I Eating** because understa
    npm start
    ```
 
+## Deploy Your Own Copy
+
+You can run your own live copy of What Am I Eating without installing anything on your computer. You will need a free [Google Gemini API key](https://aistudio.google.com/apikey) — keep it private and never commit it to GitHub. A free `USDA_FDC_API_KEY` is optional; without one, USDA lookups use a rate-limited public demo key.
+
+### Option 1: Render (one click with the blueprint)
+
+This repository includes a [`render.yaml`](render.yaml) blueprint, so Render already knows how to build and start the app.
+
+1. Fork this repository to your own GitHub account.
+2. Sign in to [Render](https://render.com) and choose **New → Blueprint**.
+3. Connect your fork and select it. Render reads `render.yaml` automatically.
+4. When prompted, paste your `GEMINI_API_KEY` (and optionally your `USDA_FDC_API_KEY`).
+5. Click **Apply** and wait for the first deploy to finish, then open the service URL Render gives you.
+
+### Option 2: Railway
+
+1. Fork this repository to your own GitHub account.
+2. Sign in to [Railway](https://railway.app), choose **New Project → Deploy from GitHub repo**, and select your fork.
+3. In the service **Variables** tab, add `GEMINI_API_KEY` (and optionally `USDA_FDC_API_KEY`).
+4. If Railway asks for commands, use build command `npm install && npm run build` and start command `npm start`. The server listens on the `PORT` Railway provides.
+5. In **Settings → Networking**, generate a public domain and open it.
+
+Your health profile and scan history stay in your own browser (`localStorage`), exactly as described under [Privacy](#privacy) — deploying your own copy does not create a server-side database.
+
 ## Scripts
 
 | Command | Description |
